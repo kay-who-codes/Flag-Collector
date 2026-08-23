@@ -348,6 +348,7 @@
         card.dataset.code = country.code;
         card.dataset.name = country.name.toLowerCase();
         card.dataset.region = region.toLowerCase();
+        card.title = revealed.has(country.code) ? "Click to grey out" : "Click to reveal";
 
         const img = document.createElement("img");
         img.loading = "lazy";
@@ -381,10 +382,19 @@
   }
 
   function onFlagClick(card, country){
-    if(revealed.has(country.code)) return; // already revealed, do nothing
+    if(revealed.has(country.code)){
+      // already revealed -> un-colour it
+      revealed.delete(country.code);
+      saveRevealed();
+      card.classList.remove("revealed");
+      card.title = "Click to reveal";
+      updateStats(document.querySelectorAll(".flagCard").length);
+      return;
+    }
     revealed.add(country.code);
     saveRevealed();
     card.classList.add("revealed");
+    card.title = "Click to grey out";
     burstConfetti(card, country.code);
     updateStats(document.querySelectorAll(".flagCard").length);
   }
@@ -553,7 +563,9 @@
         revealed = new Set(list);
         saveRevealed();
         document.querySelectorAll(".flagCard").forEach(card=>{
-          card.classList.toggle("revealed", revealed.has(card.dataset.code));
+          const isRevealed = revealed.has(card.dataset.code);
+          card.classList.toggle("revealed", isRevealed);
+          card.title = isRevealed ? "Click to grey out" : "Click to reveal";
         });
         updateStats(document.querySelectorAll(".flagCard").length);
         showToast(`Imported ${list.length} revealed flags`);
@@ -570,7 +582,10 @@
     if(!confirm("Reset all revealed flags? This cannot be undone (unless you exported first).")) return;
     revealed = new Set();
     saveRevealed();
-    document.querySelectorAll(".flagCard").forEach(card=> card.classList.remove("revealed"));
+    document.querySelectorAll(".flagCard").forEach(card=>{
+      card.classList.remove("revealed");
+      card.title = "Click to reveal";
+    });
     updateStats(document.querySelectorAll(".flagCard").length);
     showToast("Progress reset");
   });
