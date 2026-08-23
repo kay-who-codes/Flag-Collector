@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Flag Collector</title>
+<style>
+  :root{
+    --bg:#0f1117;
+    --panel:#171a23;
+    --panel2:#1e2230;
+    --border:#2a2f3d;
+    --text:#e8e9ee;
+    --muted:#8a8fa3;
+    --accent:#6ee7b7;
+    --accent2:#60a5fa;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:radial-gradient(circle at 20% -10%, #1a2036 0%, var(--bg) 45%);
+    color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    min-height:100vh;
+  }
+  header{
+    padding:28px 24px 16px;
+    text-align:center;
+  }
+  header h1{
+    margin:0 0 6px;
+    font-size:28px;
+    letter-spacing:.5px;
+    background:linear-gradient(90deg,var(--accent),var(--accent2));
+    -webkit-background-clip:text;
+    background-clip:text;
+    color:transparent;
+  }
+  header p{
+    margin:0;
+    color:var(--muted);
+    font-size:14px;
+  }
+  .toolbar{
+    display:flex;
+    flex-wrap:wrap;
+    gap:10px;
+    justify-content:center;
+    align-items:center;
+    margin:18px auto 8px;
+    max-width:900px;
+    padding:0 16px;
+  }
+  .toolbar input[type="text"]{
+    flex:1;
+    min-width:180px;
+    background:var(--panel);
+    border:1px solid var(--border);
+    color:var(--text);
+    padding:10px 14px;
+    border-radius:10px;
+    font-size:14px;
+    outline:none;
+  }
+  .toolbar input[type="text"]:focus{border-color:var(--accent2);}
+  button{
+    background:var(--panel2);
+    border:1px solid var(--border);
+    color:var(--text);
+    padding:10px 16px;
+    border-radius:10px;
+    font-size:13px;
+    cursor:pointer;
+    transition:all .15s ease;
+  }
+  button:hover{border-color:var(--accent2); transform:translateY(-1px);}
+  button:active{transform:translateY(0);}
+  #fileInput{display:none;}
+  .stats{
+    text-align:center;
+    color:var(--muted);
+    font-size:13px;
+    margin:6px 0 20px;
+  }
+  .stats b{color:var(--accent);}
+  #progressBar{
+    max-width:500px;
+    margin:0 auto 24px;
+    height:6px;
+    background:var(--panel2);
+    border-radius:4px;
+    overflow:hidden;
+    border:1px solid var(--border);
+  }
+  #progressFill{
+    height:100%;
+    width:0%;
+    background:linear-gradient(90deg,var(--accent),var(--accent2));
+    transition:width .4s ease;
+  }
+  main{max-width:1100px; margin:0 auto; padding:0 20px 60px;}
+  .continent{margin-bottom:34px;}
+  .continent h2{
+    font-size:16px;
+    text-transform:uppercase;
+    letter-spacing:1.5px;
+    color:var(--muted);
+    border-bottom:1px solid var(--border);
+    padding-bottom:8px;
+    margin-bottom:16px;
+    display:flex;
+    justify-content:space-between;
+    align-items:baseline;
+  }
+  .continent h2 span.count{
+    font-size:12px;
+    color:var(--muted);
+    text-transform:none;
+    letter-spacing:normal;
+  }
+  .grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fill,minmax(120px,1fr));
+    gap:14px;
+  }
+  .flagCard{
+    position:relative;
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-radius:12px;
+    padding:10px 8px 12px;
+    text-align:center;
+    cursor:pointer;
+    overflow:hidden;
+    transition:transform .15s ease, border-color .15s ease, box-shadow .15s ease;
+  }
+  .flagCard:hover{
+    transform:translateY(-3px);
+    border-color:var(--accent2);
+    box-shadow:0 6px 18px rgba(0,0,0,.35);
+  }
+  .flagCard.revealed{border-color:var(--accent);}
+  .flagCard img{
+    width:100%;
+    height:64px;
+    object-fit:cover;
+    border-radius:6px;
+    display:block;
+    filter:grayscale(100%) brightness(.55) contrast(.9);
+    transition:filter .5s ease;
+    background:#222;
+  }
+  .flagCard.revealed img{
+    filter:grayscale(0%) brightness(1) contrast(1);
+  }
+  .flagCard .name{
+    display:block;
+    margin-top:8px;
+    font-size:12px;
+    color:var(--muted);
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+  }
+  .flagCard.revealed .name{color:var(--text);}
+  .flagCard.hidden{display:none;}
+  canvas.confetti{
+    position:fixed;
+    top:0;left:0;
+    pointer-events:none;
+    z-index:999;
+  }
+  #loading{
+    text-align:center;
+    color:var(--muted);
+    padding:60px 20px;
+    font-size:14px;
+  }
+  .spinner{
+    width:28px;height:28px;
+    border:3px solid var(--border);
+    border-top-color:var(--accent2);
+    border-radius:50%;
+    margin:0 auto 12px;
+    animation:spin 1s linear infinite;
+  }
+  @keyframes spin{to{transform:rotate(360deg);}}
+  footer{
+    text-align:center;
+    color:var(--muted);
+    font-size:12px;
+    padding:20px;
+    border-top:1px solid var(--border);
+  }
+  .toast{
+    position:fixed;
+    bottom:24px;
+    left:50%;
+    transform:translateX(-50%) translateY(20px);
+    background:var(--panel2);
+    border:1px solid var(--accent);
+    color:var(--text);
+    padding:10px 20px;
+    border-radius:10px;
+    font-size:13px;
+    opacity:0;
+    transition:opacity .3s ease, transform .3s ease;
+    pointer-events:none;
+    z-index:1000;
+  }
+  .toast.show{opacity:1; transform:translateX(-50%) translateY(0);}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🌍 Flag Collector</h1>
+  <p>Click a greyed-out flag to reveal it in full colour</p>
+</header>
+
+<div class="toolbar">
+  <input type="text" id="search" placeholder="Search countries or continents...">
+  <button id="exportBtn">⬇ Export</button>
+  <button id="importBtn">⬆ Import</button>
+  <input type="file" id="fileInput" accept="application/json">
+  <button id="resetBtn">↺ Reset</button>
+</div>
+
+<div class="stats" id="stats"></div>
+<div id="progressBar"><div id="progressFill"></div></div>
+
+<main id="app">
+  <div id="loading">
+    <div class="spinner"></div>
+    Fetching world flag data...
+  </div>
+</main>
+
+<footer>Flag data via public GitHub dataset · Images via flagcdn.com · Progress saved locally in your browser</footer>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  "use strict";
+
+  // ---------- Config ----------
+  // Primary dataset: mledoze/countries (public GitHub repo) — has name, region, cca2 code.
+  const REMOTE_SOURCES = [
+    "https://raw.githubusercontent.com/mledoze/countries/master/dist/countries.json",
+    // Fallback: a WorldFlags.json placed alongside this app, if present
+    "./WorldFlags.json"
+  ];
+  const STORAGE_KEY = "flagCollector.revealed.v1";
+  const FLAG_IMG = (cca2) => `https://flagcdn.com/w320/${cca2.toLowerCase()}.png`;
+
+  const REGION_ORDER = ["Africa","Americas","Asia","Europe","Oceania","Antarctic","Other"];
+
+  let revealed = new Set(JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"));
+
+  const app = document.getElementById("app");
+  const statsEl = document.getElementById("stats");
+  const progressFill = document.getElementById("progressFill");
+  const toastEl = document.getElementById("toast");
+
+  function showToast(msg){
+    toastEl.textContent = msg;
+    toastEl.classList.add("show");
+    setTimeout(()=> toastEl.classList.remove("show"), 2200);
+  }
+
+  function saveRevealed(){
+    localStorage.setItem(STORAGE_KEY, JSON.stringify([...revealed]));
+  }
+
+  // ---------- Data fetching ----------
+  async function fetchFlagData(){
+    for(const url of REMOTE_SOURCES){
+      try{
+        const res = await fetch(url, {cache:"no-store"});
+        if(!res.ok) continue;
+        const data = await res.json();
+        const normalized = normalize(data, url);
+        if(normalized.length) return normalized;
+      }catch(e){
+        console.warn("Source failed:", url, e);
+      }
+    }
+    throw new Error("All flag data sources failed.");
+  }
+
+  // Normalize either the mledoze/countries schema or a simple WorldFlags.json schema
+  function normalize(data, sourceUrl){
+    const arr = Array.isArray(data) ? data : (data.countries || data.flags || []);
+    return arr.map(item => {
+      // mledoze schema
+      if(item.cca2 && item.name && item.name.common){
+        return {
+          code: item.cca2,
+          name: item.name.common,
+          region: item.region || "Other"
+        };
+      }
+      // simple custom schema fallback: {code, name, continent}
+      if(item.code && item.name){
+        return {
+          code: item.code,
+          name: item.name,
+          region: item.continent || item.region || "Other"
+        };
+      }
+      return null;
+    }).filter(Boolean).sort((a,b)=> a.name.localeCompare(b.name));
+  }
+
+  // ---------- Rendering ----------
+  function groupByRegion(list){
+    const groups = {};
+    list.forEach(c=>{
+      const r = REGION_ORDER.includes(c.region) ? c.region : "Other";
+      (groups[r] = groups[r] || []).push(c);
+    });
+    return groups;
+  }
+
+  function render(list){
+    const groups = groupByRegion(list);
+    app.innerHTML = "";
+
+    REGION_ORDER.forEach(region=>{
+      const items = groups[region];
+      if(!items || !items.length) return;
+
+      const section = document.createElement("div");
+      section.className = "continent";
+      section.dataset.region = region;
+
+      const h2 = document.createElement("h2");
+      h2.innerHTML = `${region} <span class="count">${items.length} flags</span>`;
+      section.appendChild(h2);
+
+      const grid = document.createElement("div");
+      grid.className = "grid";
+
+      items.forEach(country=>{
+        const card = document.createElement("div");
+        card.className = "flagCard" + (revealed.has(country.code) ? " revealed" : "");
+        card.dataset.code = country.code;
+        card.dataset.name = country.name.toLowerCase();
+        card.dataset.region = region.toLowerCase();
+
+        const img = document.createElement("img");
+        img.loading = "lazy";
+        img.src = FLAG_IMG(country.code);
+        img.alt = country.name + " flag";
+        img.onerror = () => { card.style.display = "none"; };
+
+        const name = document.createElement("span");
+        name.className = "name";
+        name.textContent = country.name;
+
+        card.appendChild(img);
+        card.appendChild(name);
+        card.addEventListener("click", ()=> onFlagClick(card, country));
+
+        grid.appendChild(card);
+      });
+
+      section.appendChild(grid);
+      app.appendChild(section);
+    });
+
+    updateStats(list.length);
+  }
+
+  function updateStats(total){
+    const count = revealed.size;
+    statsEl.innerHTML = `<b>${count}</b> / ${total} flags revealed`;
+    const pct = total ? (count/total*100) : 0;
+    progressFill.style.width = pct + "%";
+  }
+
+  function onFlagClick(card, country){
+    if(revealed.has(country.code)) return; // already revealed, do nothing
+    revealed.add(country.code);
+    saveRevealed();
+    card.classList.add("revealed");
+    burstConfetti(card, country.code);
+    updateStats(document.querySelectorAll(".flagCard").length);
+  }
+
+  // ---------- Confetti ----------
+  // Extracts dominant-ish colours from the flag image via canvas sampling
+  function getFlagColors(imgEl, cb){
+    try{
+      const c = document.createElement("canvas");
+      const w = c.width = 20, h = c.height = 14;
+      const ctx = c.getContext("2d");
+      const tmp = new Image();
+      tmp.crossOrigin = "anonymous";
+      tmp.onload = ()=>{
+        try{
+          ctx.drawImage(tmp, 0, 0, w, h);
+          const data = ctx.getImageData(0,0,w,h).data;
+          const colors = [];
+          for(let i=0;i<data.length;i+=4*17){
+            colors.push(`rgb(${data[i]},${data[i+1]},${data[i+2]})`);
+          }
+          cb(colors.length ? colors : defaultColors());
+        }catch(e){ cb(defaultColors()); }
+      };
+      tmp.onerror = ()=> cb(defaultColors());
+      tmp.src = imgEl.src;
+    }catch(e){ cb(defaultColors()); }
+  }
+  function defaultColors(){
+    return ["#e63946","#f1faee","#a8dadc","#457b9d","#1d3557","#ffd166"];
+  }
+
+  let confettiCanvas, confettiCtx;
+  function ensureCanvas(){
+    if(confettiCanvas) return;
+    confettiCanvas = document.createElement("canvas");
+    confettiCanvas.className = "confetti";
+    document.body.appendChild(confettiCanvas);
+    confettiCtx = confettiCanvas.getContext("2d");
+    resizeCanvas();
+    window.addEventListener("resize", resizeCanvas);
+  }
+  function resizeCanvas(){
+    if(!confettiCanvas) return;
+    confettiCanvas.width = window.innerWidth;
+    confettiCanvas.height = window.innerHeight;
+  }
+
+  let particles = [];
+  let animRunning = false;
+
+  function burstConfetti(card, code){
+    ensureCanvas();
+    const img = card.querySelector("img");
+    const rect = card.getBoundingClientRect();
+    const originX = rect.left + rect.width/2;
+    const originY = rect.top + rect.height/2;
+
+    getFlagColors(img, (colors)=>{
+      const count = 55;
+      for(let i=0;i<count;i++){
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 3 + Math.random()*6;
+        particles.push({
+          x: originX,
+          y: originY,
+          vx: Math.cos(angle)*speed,
+          vy: Math.sin(angle)*speed - 2,
+          gravity: 0.18 + Math.random()*0.08,
+          size: 4 + Math.random()*5,
+          color: colors[Math.floor(Math.random()*colors.length)],
+          rotation: Math.random()*360,
+          rotSpeed: (Math.random()-0.5)*14,
+          life: 0,
+          maxLife: 60 + Math.random()*40,
+          shape: Math.random() > 0.5 ? "rect" : "circle"
+        });
+      }
+      if(!animRunning){
+        animRunning = true;
+        requestAnimationFrame(animateConfetti);
+      }
+    });
+  }
+
+  function animateConfetti(){
+    confettiCtx.clearRect(0,0,confettiCanvas.width, confettiCanvas.height);
+    particles.forEach(p=>{
+      p.life++;
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vy += p.gravity;
+      p.vx *= 0.99;
+      p.rotation += p.rotSpeed;
+
+      const alpha = Math.max(0, 1 - p.life/p.maxLife);
+      confettiCtx.save();
+      confettiCtx.globalAlpha = alpha;
+      confettiCtx.translate(p.x, p.y);
+      confettiCtx.rotate(p.rotation * Math.PI/180);
+      confettiCtx.fillStyle = p.color;
+      if(p.shape === "rect"){
+        confettiCtx.fillRect(-p.size/2, -p.size/2, p.size, p.size*0.6);
+      }else{
+        confettiCtx.beginPath();
+        confettiCtx.arc(0,0,p.size/2,0,Math.PI*2);
+        confettiCtx.fill();
+      }
+      confettiCtx.restore();
+    });
+    particles = particles.filter(p=> p.life < p.maxLife);
+
+    if(particles.length){
+      requestAnimationFrame(animateConfetti);
+    }else{
+      animRunning = false;
+      confettiCtx.clearRect(0,0,confettiCanvas.width, confettiCanvas.height);
+    }
+  }
+
+  // ---------- Search ----------
+  document.getElementById("search").addEventListener("input", (e)=>{
+    const q = e.target.value.trim().toLowerCase();
+    document.querySelectorAll(".continent").forEach(section=>{
+      let visibleCount = 0;
+      section.querySelectorAll(".flagCard").forEach(card=>{
+        const match = !q || card.dataset.name.includes(q) || card.dataset.region.includes(q);
+        card.classList.toggle("hidden", !match);
+        if(match) visibleCount++;
+      });
+      section.style.display = visibleCount ? "" : "none";
+    });
+  });
+
+  // ---------- Export / Import ----------
+  document.getElementById("exportBtn").addEventListener("click", ()=>{
+    const payload = {
+      app: "FlagCollector",
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      revealed: [...revealed]
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {type:"application/json"});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "flag-collector-progress.json";
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast("Progress exported");
+  });
+
+  document.getElementById("importBtn").addEventListener("click", ()=>{
+    document.getElementById("fileInput").click();
+  });
+
+  document.getElementById("fileInput").addEventListener("change", (e)=>{
+    const file = e.target.files[0];
+    if(!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev)=>{
+      try{
+        const data = JSON.parse(ev.target.result);
+        const list = Array.isArray(data) ? data : (data.revealed || []);
+        if(!Array.isArray(list)) throw new Error("Invalid file format");
+        revealed = new Set(list);
+        saveRevealed();
+        document.querySelectorAll(".flagCard").forEach(card=>{
+          card.classList.toggle("revealed", revealed.has(card.dataset.code));
+        });
+        updateStats(document.querySelectorAll(".flagCard").length);
+        showToast(`Imported ${list.length} revealed flags`);
+      }catch(err){
+        showToast("Import failed: invalid file");
+        console.error(err);
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = "";
+  });
+
+  document.getElementById("resetBtn").addEventListener("click", ()=>{
+    if(!confirm("Reset all revealed flags? This cannot be undone (unless you exported first).")) return;
+    revealed = new Set();
+    saveRevealed();
+    document.querySelectorAll(".flagCard").forEach(card=> card.classList.remove("revealed"));
+    updateStats(document.querySelectorAll(".flagCard").length);
+    showToast("Progress reset");
+  });
+
+  // ---------- Init ----------
+  fetchFlagData()
+    .then(list=>{
+      render(list);
+    })
+    .catch(err=>{
+      app.innerHTML = `<div id="loading">⚠ Could not load flag data.<br>${err.message}<br><br>
+        Place a <code>WorldFlags.json</code> file next to this HTML file (schema: array of {code, name, continent}) and reload.</div>`;
+      console.error(err);
+    });
+
+})();
+</script>
+
+</body>
+</html>
